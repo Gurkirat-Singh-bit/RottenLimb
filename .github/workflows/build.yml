@@ -12,25 +12,29 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
         with:
           gradle-version: "9.6.0"
           cache-provider: basic
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
       - name: Build and audit every target
         run: |
           set -eu
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" > /dev/null
           BT="$ANDROID_HOME/build-tools/36.0.0"
           ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           mkdir -p dist build/mod/system/app
           while read -r FLAVOR PACKAGE MODULE_ID MODULE_DIR; do
-            gradle --no-daemon ":app:assemble"$FLAVOR"Release"
+            gradle --no-daemon :app:assemble"$FLAVOR"Release
             APP="app/build/outputs/apk/$FLAVOR/release/app-$FLAVOR-release-unsigned.apk"
             "$BT/zipalign" -f -p 4 "$APP" build/aligned.apk
             PASS=$(openssl rand -hex 24)
@@ -59,7 +63,7 @@ jobs:
           cd dist
           sha256sum *.apk *.zip > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: rottenlimb-three-targets
           path: dist/*
