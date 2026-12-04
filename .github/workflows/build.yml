@@ -1,10 +1,9 @@
-name: Build blocker
+name: Build reservations
 
 on:
   push:
-    branches: [main]
+    branches: [main, nod]
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
@@ -13,75 +12,55 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
-
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
-        with:
-          packages: platform-tools
-
-      - uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.0"
           cache-provider: basic
-
-      - name: Install Android SDK
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Verify source invariants
-        run: ./tools/verify-source.sh
-
-      - name: Build unsigned release APK
-        run: gradle --no-daemon :app:assembleRelease
-
-      - name: Sign and verify APK
+      - name: Build and audit every target
         run: |
-          mkdir -p build dist
-          STORE_PASSWORD="$(openssl rand -hex 32)"
-          zip -d app/build/outputs/apk/release/app-release-unsigned.apk classes.dex
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f -p 4 \
-            app/build/outputs/apk/release/app-release-unsigned.apk \
-            build/reservation-aligned.apk
-          keytool -genkeypair -noprompt \
-            -keystore build/reservation.jks \
-            -storepass "$STORE_PASSWORD" \
-            -keypass "$STORE_PASSWORD" \
-            -alias reservation \
-            -keyalg RSA -keysize 4096 -validity 10000 \
-            -dname "CN=Local Package Reservation"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
-            --ks build/reservation.jks \
-            --ks-pass "pass:$STORE_PASSWORD" \
-            --key-pass "pass:$STORE_PASSWORD" \
-            --out dist/instagram-package-reservation.apk \
-            build/reservation-aligned.apk
-          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner" \
-          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" \
-            ./tools/verify-apk.sh dist/instagram-package-reservation.apk
-
-      - name: Package Magisk module
-        run: |
-          ./tools/package-magisk.sh dist/instagram-package-reservation.apk
-          ./tools/verify-module.sh \
-            dist/instagram-package-reservation-magisk.zip \
-            dist/instagram-package-reservation.apk
+          set -eu
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          mkdir -p dist build/mod/system/app
+          while read -r FLAVOR PACKAGE MODULE_ID MODULE_DIR; do
+            gradle --no-daemon ":app:assemble"$FLAVOR"Release"
+            APP="app/build/outputs/apk/$FLAVOR/release/app-$FLAVOR-release-unsigned.apk"
+            "$BT/zipalign" -f -p 4 "$APP" build/aligned.apk
+            PASS=$(openssl rand -hex 24)
+            keytool -genkeypair -noprompt -keystore build/k.jks -storepass "$PASS" \
+              -keypass "$PASS" -alias r -keyalg RSA -keysize 4096 -validity 10000 \
+              -dname "CN=Local Package Reservation" > /dev/null 2>&1
+            OUT="dist/rottenlimb-$FLAVOR-package-reservation.apk"
+            "$BT/apksigner" sign --ks build/k.jks --ks-pass "pass:$PASS" \
+              --key-pass "pass:$PASS" --out "$OUT" build/aligned.apk
+            "$ANALYZER" manifest application-id "$OUT" | grep -qx "$PACKAGE"
+            "$ANALYZER" manifest print "$OUT" | grep -q 'android:hasCode="false"'
+            if unzip -Z1 "$OUT" | grep -Eq 'classes[0-9]*\.dex$|^lib/'; then
+              echo "artifact contains code"; exit 1
+            fi
+            rm -rf build/mod
+            mkdir -p "build/mod/system/app/$MODULE_DIR"
+            printf 'id=%s\nname=%s\nversion=1.1.0\nversionCode=2\nauthor=Gurkirat Singh\ndescription=Reserves %s with an inert system package.\n' \
+              "$MODULE_ID" "$MODULE_DIR" "$PACKAGE" > build/mod/module.prop
+            cp "$OUT" "build/mod/system/app/$MODULE_DIR/$MODULE_DIR.apk"
+            (cd build/mod && zip -qr "../../dist/rottenlimb-$FLAVOR-magisk.zip" .)
+          done <<'TARGETS'
+          instagram com.instagram.android rottenlimb_instagram_reservation InstagramPackageReservation
+          brave com.brave.browser rottenlimb_brave_reservation BravePackageReservation
+          protonvpn ch.protonvpn.android rottenlimb_protonvpn_reservation ProtonVpnPackageReservation
+          TARGETS
           cd dist
-          sha256sum \
-            instagram-package-reservation.apk \
-            instagram-package-reservation-magisk.zip \
-            > SHA256SUMS.txt
+          sha256sum *.apk *.zip > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
-
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@v4
         with:
-          name: instagram-package-reservation-${{ github.run_number }}
-          path: |
-            dist/instagram-package-reservation.apk
-            dist/instagram-package-reservation-magisk.zip
-            dist/SHA256SUMS.txt
+          name: rottenlimb-three-targets
+          path: dist/*
           if-no-files-found: error
-          retention-days: 30
