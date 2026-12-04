@@ -25,7 +25,7 @@ jobs:
         run: |
           gh run download "$GITHUB_RUN_ID" \
             --repo "$GITHUB_REPOSITORY" \
-            --name "instagram-package-reservation-${GITHUB_RUN_NUMBER}" \
+            --name "rottenlimb-three-targets" \
             --dir release
           cd release
           sha256sum -c SHA256SUMS.txt
@@ -35,8 +35,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            release/instagram-package-reservation.apk \
-            release/instagram-package-reservation-magisk.zip \
+            release/rottenlimb-instagram-package-reservation.apk \
+            release/rottenlimb-instagram-magisk.zip \
+            release/rottenlimb-brave-package-reservation.apk \
+            release/rottenlimb-brave-magisk.zip \
+            release/rottenlimb-protonvpn-package-reservation.apk \
+            release/rottenlimb-protonvpn-magisk.zip \
             release/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \

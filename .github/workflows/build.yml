@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, nod]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -27,42 +28,37 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Verify source
+        run: ./tools/verify-source.sh
+
       - name: Build and audit every target
         run: |
-          set -eux
+          set -euo pipefail
           BT="$ANDROID_HOME/build-tools/36.0.0"
-          ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          mkdir -p dist build/mod/system/app
-          while read -r FLAVOR PACKAGE MODULE_ID MODULE_DIR; do
+          export APKSIGNER="$BT/apksigner"
+          export APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          mkdir -p dist build
+          while read -r FLAVOR PACKAGE MODULE_DIR; do
             gradle --no-daemon :app:assemble"$FLAVOR"Release
             APP="app/build/outputs/apk/$FLAVOR/release/app-$FLAVOR-release-unsigned.apk"
-            "$BT/zipalign" -f -p 4 "$APP" build/aligned.apk
-            zip -q -d build/aligned.apk 'classes*.dex' || true
+            cp "$APP" build/unsigned.apk
+            zip -q -d build/unsigned.apk 'classes*.dex' || [ "$?" -eq 12 ]
+            "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
             rm -f build/k.jks
             PASS=$(openssl rand -hex 24)
             keytool -genkeypair -noprompt -keystore build/k.jks -storepass "$PASS" \
               -keypass "$PASS" -alias r -keyalg RSA -keysize 4096 -validity 10000 \
               -dname "CN=Local Package Reservation" > /dev/null 2>&1
             OUT="dist/rottenlimb-$FLAVOR-package-reservation.apk"
-            "$BT/apksigner" sign --ks build/k.jks --ks-pass "pass:$PASS" \
+            "$APKSIGNER" sign --v4-signing-enabled false --ks build/k.jks --ks-pass "pass:$PASS" \
               --key-pass "pass:$PASS" --out "$OUT" build/aligned.apk
-            APPID=$("$ANALYZER" manifest application-id "$OUT" | tr -d '\r')
-            echo "application id: $APPID"
-            [ "$APPID" = "$PACKAGE" ]
-            "$ANALYZER" manifest print "$OUT" | grep -q 'android:hasCode="false"'
-            if unzip -Z1 "$OUT" | grep -Eq 'classes[0-9]*\.dex$|^lib/'; then
-              echo "artifact contains code"; exit 1
-            fi
-            rm -rf build/mod
-            mkdir -p "build/mod/system/app/$MODULE_DIR"
-            printf 'id=%s\nname=%s\nversion=1.1.0\nversionCode=2\nauthor=Gurkirat Singh\ndescription=Reserves %s with an inert system package.\n' \
-              "$MODULE_ID" "$MODULE_DIR" "$PACKAGE" > build/mod/module.prop
-            cp "$OUT" "build/mod/system/app/$MODULE_DIR/$MODULE_DIR.apk"
-            (cd build/mod && zip -qr "../../dist/rottenlimb-$FLAVOR-magisk.zip" .)
+            ./tools/verify-apk.sh "$OUT" "$PACKAGE"
+            MODULE=$(./tools/package-magisk.sh "$OUT" "$FLAVOR" "$MODULE_DIR")
+            ./tools/verify-module.sh "$MODULE" "$OUT" "$FLAVOR" "$MODULE_DIR"
           done <<'TARGETS'
-          instagram com.instagram.android rottenlimb_instagram_reservation InstagramPackageReservation
-          brave com.brave.browser rottenlimb_brave_reservation BravePackageReservation
-          protonvpn ch.protonvpn.android rottenlimb_protonvpn_reservation ProtonVpnPackageReservation
+          instagram com.instagram.android InstagramPackageReservation
+          brave com.brave.browser BravePackageReservation
+          protonvpn ch.protonvpn.android ProtonVpnPackageReservation
           TARGETS
           cd dist
           sha256sum *.apk *.zip > SHA256SUMS.txt
@@ -70,5 +66,8 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: rottenlimb-three-targets
-          path: dist/*
+          path: |
+            dist/*.apk
+            dist/*.zip
+            dist/SHA256SUMS.txt
           if-no-files-found: error
