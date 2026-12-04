@@ -8,9 +8,9 @@ Instagram can eat an absurd amount of time. “Just use some willpower” is not
 very useful once opening it has become automatic, so this little weekend project
 puts something physical in the way.
 
-RottenLimb installs an empty Android package in Instagram's package slot. There
-is no feed, login, launcher icon, background service, or screen to open. Install
-it once and forget it.
+RottenLimb installs an empty Android package in the package slot for Instagram,
+Brave, or Proton VPN. There is no feed, login, launcher icon, background service,
+or screen to open. Install it once and forget it.
 
 > [!IMPORTANT]
 > This repository is **mostly AI-generated with OpenAI Codex**, under human
@@ -21,15 +21,20 @@ it once and forget it.
 
 ## Download
 
-Get the current files from [GitHub Releases](https://github.com/Gurkirat-Singh-bit/RottenLimb/releases/latest):
+Get the current files from [GitHub Releases](https://github.com/Gurkirat-Singh-bit/RottenLimb/releases/latest).
 
-- [Download the APK directly](https://github.com/Gurkirat-Singh-bit/RottenLimb/releases/latest/download/instagram-package-reservation.apk)
-- `instagram-package-reservation-magisk.zip` for an already-rooted phone
-- `SHA256SUMS.txt` to verify either download
+| Target | Standalone APK | Magisk ZIP for an already-rooted phone |
+| --- | --- | --- |
+| Instagram | `rottenlimb-instagram-package-reservation.apk` | `rottenlimb-instagram-magisk.zip` |
+| Brave | `rottenlimb-brave-package-reservation.apk` | `rottenlimb-brave-magisk.zip` |
+| Proton VPN | `rottenlimb-protonvpn-package-reservation.apk` | `rottenlimb-protonvpn-magisk.zip` |
 
-The APK is attached directly to each release. You do not need to unpack a
-GitHub Actions artifact. GitHub also adds the source-code ZIP and tarball to
-every release automatically.
+Each release attaches the APKs, Magisk ZIPs, and `SHA256SUMS.txt` directly.
+GitHub also adds the source-code ZIP and tarball automatically.
+
+The steps below use Instagram as the example. For Brave or Proton VPN, use the
+matching files and uninstall the corresponding app before installing its
+reservation.
 
 ## Install without root
 
@@ -39,14 +44,14 @@ Requires Android 8.0 or newer.
 2. Check every work profile, Private Space, Second Space, XSpace, secondary
    user, and cloned-app area. Android will reject RottenLimb if Meta's package
    remains installed in any of them.
-3. Download `instagram-package-reservation.apk` from Releases and send it to the
+3. Download `rottenlimb-instagram-package-reservation.apk` from Releases and send it to the
    phone with USB, Quick Share, or another method you trust.
 4. Open the APK. If Android asks, temporarily allow **Install unknown apps** for
    the file manager or browser you used.
 5. Install it, then turn that permission back off.
 
 Nothing opens afterward. The package appears in **Settings → Apps** as
-**Package Reservation**, and Play Store should no longer be able to install the
+**Instagram Reservation**, and Play Store should no longer be able to install the
 real Instagram package over it.
 
 The no-root APK is still a normal user app, so Android can uninstall it. This
@@ -73,7 +78,7 @@ updates, and recovery. Back up the phone and understand its recovery procedure
 first.
 
 1. Uninstall Instagram and the standalone RottenLimb APK.
-2. Download `instagram-package-reservation-magisk.zip`. Do not extract it.
+2. Download `rottenlimb-instagram-magisk.zip`. Do not extract it.
 3. Open **Magisk → Modules → Install from storage** and select the ZIP.
 4. Reboot.
 5. Run `adb shell pm path com.instagram.android` if you want to verify that the
@@ -134,14 +139,14 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The release workflow reuses the audited build and attaches the APK, Magisk ZIP,
-and checksums directly to the GitHub Release. Existing releases are not
+The release workflow reuses the audited build and attaches each flavor's APK
+and Magisk ZIP along with the checksums. Existing releases are not
 overwritten by the workflow.
 
 <details>
 <summary>Removal and recovery</summary>
 
-For the standalone APK, use **Settings → Apps → Package Reservation →
+For the standalone APK, use **Settings → Apps → Instagram Reservation →
 Uninstall**.
 
 For the Magisk version, remove **Instagram Package Reservation** from Magisk's
