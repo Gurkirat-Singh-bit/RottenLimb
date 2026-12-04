@@ -3,6 +3,6 @@
     <application
         android:allowBackup="false"
         android:hasCode="false"
-        android:label="Package Reservation"
+        android:label="Package reservation"
         android:supportsRtl="true" />
 </manifest>
