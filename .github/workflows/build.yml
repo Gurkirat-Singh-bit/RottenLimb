@@ -38,6 +38,7 @@ jobs:
             APP="app/build/outputs/apk/$FLAVOR/release/app-$FLAVOR-release-unsigned.apk"
             "$BT/zipalign" -f -p 4 "$APP" build/aligned.apk
             zip -q -d build/aligned.apk 'classes*.dex' || true
+            rm -f build/k.jks
             PASS=$(openssl rand -hex 24)
             keytool -genkeypair -noprompt -keystore build/k.jks -storepass "$PASS" \
               -keypass "$PASS" -alias r -keyalg RSA -keysize 4096 -validity 10000 \
