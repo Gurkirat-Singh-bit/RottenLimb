@@ -29,7 +29,7 @@ jobs:
 
       - name: Build and audit every target
         run: |
-          set -eu
+          set -eux
           BT="$ANDROID_HOME/build-tools/36.0.0"
           ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           mkdir -p dist build/mod/system/app
@@ -45,7 +45,9 @@ jobs:
             OUT="dist/rottenlimb-$FLAVOR-package-reservation.apk"
             "$BT/apksigner" sign --ks build/k.jks --ks-pass "pass:$PASS" \
               --key-pass "pass:$PASS" --out "$OUT" build/aligned.apk
-            "$ANALYZER" manifest application-id "$OUT" | grep -qx "$PACKAGE"
+            APPID=$("$ANALYZER" manifest application-id "$OUT" | tr -d '\r')
+            echo "application id: $APPID"
+            [ "$APPID" = "$PACKAGE" ]
             "$ANALYZER" manifest print "$OUT" | grep -q 'android:hasCode="false"'
             if unzip -Z1 "$OUT" | grep -Eq 'classes[0-9]*\.dex$|^lib/'; then
               echo "artifact contains code"; exit 1
